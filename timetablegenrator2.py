@@ -1,0 +1,62 @@
+import streamlit as st
+import pandas as pd
+import random
+import matplotlib.pyplot as plt
+
+st.title("📅 Timetable Generator App")
+
+# Step 1: Input subjects with weights
+st.header("Enter Subjects and Weights")
+num_subjects = st.number_input("How many subjects?", min_value=1, step=1)
+
+subjects = {}
+for i in range(num_subjects):
+    name = st.text_input(f"Subject {i+1} Name", key=f"name_{i}")
+    weight = st.number_input(f"How many times should {name} appear per week?", min_value=1, step=1, key=f"weight_{i}")
+    if name:
+        subjects[name] = weight
+
+# Step 2: Days & Study Hours
+days = st.text_input("Enter days (comma separated)", "Monday,Tuesday,Wednesday,Thursday,Friday").split(",")
+study_hours = st.text_input("Enter study hours (comma separated)", "8pm-9pm,9pm-10pm,10pm-11pm").split(",")
+
+# Add a shuffle button
+if st.button("🎲 Shuffle & Generate Timetable"):
+    subject_pool = []
+    for subject, weight in subjects.items():
+        subject_pool.extend([subject] * weight)
+
+    random.shuffle(subject_pool)
+    total_slots = len(days) * len(study_hours)
+
+    if len(subject_pool) < total_slots:
+        subject_pool.extend(["Free"] * (total_slots - len(subject_pool)))
+    elif len(subject_pool) > total_slots:
+        subject_pool = subject_pool[:total_slots]
+
+    timetable = {}
+    index = 0
+    for day in days:
+        timetable[day.strip()] = {}
+        for hour in study_hours:
+            timetable[day.strip()][hour.strip()] = subject_pool[index]
+            index += 1
+
+    df = pd.DataFrame(timetable)
+    st.write("### Your Generated Timetable")
+    st.dataframe(df)
+
+    # Save to Excel
+    df.to_excel("timetable.xlsx")
+    st.download_button("⬇ Download as Excel", open("timetable.xlsx", "rb"), "timetable.xlsx")
+
+    # Save to PDF
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ax.axis('off')
+    table = ax.table(cellText=df.values, colLabels=df.columns, rowLabels=df.index, loc='center')
+    table.auto_set_font_size(False)
+    table.set_fontsize(10)
+    table.scale(1.2, 1.2)
+    fig.savefig("timetable.pdf", bbox_inches="tight")
+    st.download_button("⬇ Download as PDF", open("timetable.pdf", "rb"), "timetable.pdf")
+
